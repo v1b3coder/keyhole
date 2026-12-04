@@ -1,11 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { NETWORKS } from '../lib/networks';
 import { SCRIPT_TYPES } from '../lib/scriptTypes';
 import { describeOrigin } from '../lib/xpub';
 import { detectSecret, SECRET_LABEL, type SecretKind } from '../lib/secrets';
+import { accountName, nextAccount } from '../lib/trezor';
 import { startScan, useScan, validateXpub } from '../state/scan';
 import { useSettings } from '../state/settings';
+import { scanAccount, startBatch, useAccounts } from '../state/trezor';
 import { NetworkSelect } from './SettingsDialog';
 import { Icon } from './ui';
 import { PrivacyDialog } from './PrivacyDialog';
@@ -21,6 +23,8 @@ export function XpubForm({ onOpenSettings, landing }: { onOpenSettings: () => vo
   const [input, setInput] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [trezorOpen, setTrezorOpen] = useState(false);
+  /** how many Trezor accounts the privacy confirmation is for, 0 for a single key */
+  const [confirmAll, setConfirmAll] = useState(0);
   /** Set when a recovery phrase or private key was pasted or typed; the text itself is never kept. */
   const [blocked, setBlocked] = useState<SecretKind | null>(null);
   const network = useSettings((s) => s.network);
@@ -34,6 +38,12 @@ export function XpubForm({ onOpenSettings, landing }: { onOpenSettings: () => vo
   const x = parsed?.xpub ?? null;
   const mismatch = x ? (x.family === 'test') !== net.isTest : false;
 
+  const { accounts, results, current, next } = useAccounts();
+  const scanned = accounts.filter((a) => results[a.path]).length;
+  const fromTrezor = x ? accounts.find((a) => a.xpub === x.key) : undefined;
+  // During "Scan all", once the account in the field is done, the button moves on to the next one.
+  const advance = !busy && fromTrezor && fromTrezor === current ? next : undefined;
+
   const changeInput = (value: string) => {
     const secret = detectSecret(value);
     if (secret) {
@@ -46,6 +56,12 @@ export function XpubForm({ onOpenSettings, landing }: { onOpenSettings: () => vo
     if (validateXpub(value).xpub) setBlocked(null);
   };
 
+  // "Next account" in the report starts the scan itself, so show that account's key here.
+  useEffect(() => {
+    if (current) changeInput(current.key);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current?.path]);
+
   const scan = () => {
     try {
       startScan(input);
@@ -55,10 +71,28 @@ export function XpubForm({ onOpenSettings, landing }: { onOpenSettings: () => vo
   };
 
   const submit = () => {
+    if (advance) return scanAccount(advance);
     if (!x || mismatch || busy) return;
     // Real addresses get looked up on a third-party server: make the user acknowledge that first.
-    if (network === 'mainnet') setConfirmOpen(true);
-    else scan();
+    if (network === 'mainnet') {
+      setConfirmAll(0);
+      setConfirmOpen(true);
+    } else scan();
+  };
+
+  /** Scans the Trezor accounts not scanned yet, one after another, after a single confirmation. */
+  const scanAll = () => {
+    const first = nextAccount(accounts, results);
+    if (!first) return;
+    changeInput(first.key);
+    if (network === 'mainnet') {
+      const left = accounts.length - scanned;
+      setConfirmAll(left > 1 ? left : 0);
+      setConfirmOpen(true);
+    } else {
+      startBatch();
+      scanAccount(first);
+    }
   };
 
   const facts: { label?: string; value: string; mono?: boolean; title?: string }[] = x
@@ -121,8 +155,13 @@ export function XpubForm({ onOpenSettings, landing }: { onOpenSettings: () => vo
               <Icon.x />
             </button>
           )}
-          <button type="submit" className="btn btn-primary xpub-go" disabled={!x || mismatch || busy}>
-            <span>{busy ? 'Scanning…' : 'Scan'}</span>
+          <button
+            type="submit"
+            className="btn btn-primary xpub-go"
+            disabled={!advance && (!x || mismatch || busy)}
+            title={advance ? `Scan ${accountName(advance)}` : undefined}
+          >
+            <span>{busy ? 'Scanning…' : advance ? 'Next account' : 'Scan'}</span>
             {!busy && <Icon.arrow />}
           </button>
         </div>
@@ -138,6 +177,14 @@ export function XpubForm({ onOpenSettings, landing }: { onOpenSettings: () => vo
                     <b className={f.mono ? 'mono' : undefined}>{f.value}</b>
                   </span>
                 ))}
+              </span>
+            )}
+            {x && !mismatch && fromTrezor && (
+              <span className="account-note">
+                Trezor {accountName(fromTrezor)} · {scanned} of {accounts.length} scanned ·{' '}
+                <button type="button" className="link-btn" onClick={() => setTrezorOpen(true)}>
+                  All accounts
+                </button>
               </span>
             )}
             {x && mismatch && (
@@ -213,8 +260,10 @@ export function XpubForm({ onOpenSettings, landing }: { onOpenSettings: () => vo
       <PrivacyDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
+        accounts={confirmAll}
         onConfirm={() => {
           setConfirmOpen(false);
+          if (confirmAll) startBatch();
           scan();
         }}
         onOpenSettings={() => {
@@ -223,7 +272,7 @@ export function XpubForm({ onOpenSettings, landing }: { onOpenSettings: () => vo
         }}
       />
 
-      <TrezorDialog open={trezorOpen} onOpenChange={setTrezorOpen} onKey={changeInput} />
+      <TrezorDialog open={trezorOpen} onOpenChange={setTrezorOpen} onKey={changeInput} onScanAll={scanAll} />
     </>
   );
 }

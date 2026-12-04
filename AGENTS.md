@@ -60,7 +60,8 @@ funded addresses whose public key is already on-chain.
   only when the user asks for it so the page contacts nothing Trezor-related before that
 - `src/lib/analysis.ts`: risk rules (danger / latent / reused / clean)
 - `src/lib/report.ts`: summary and Markdown/CSV/JSON export
-- `src/state/`: zustand stores (`settings.ts` is persisted to localStorage, `scan.ts` drives scans)
+- `src/state/`: zustand stores (`settings.ts` is persisted to localStorage, `scan.ts` drives scans,
+  `trezor.ts` keeps the accounts read from a Trezor and what their scans found)
 - `src/components/`: UI, built with Base UI primitives
 - `server/electrumBridge.ts`: same-origin WebSocket→TCP/TLS bridge for the dev and preview servers.
   It does not exist on GitHub Pages, where `VITE_ELECTRUM_BRIDGE=off` limits Electrum to `wss://`

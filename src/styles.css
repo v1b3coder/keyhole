@@ -624,6 +624,9 @@ a {
   color: var(--text-2);
   font-weight: 500;
 }
+.account-note .link-btn {
+  color: var(--text-2);
+}
 .xpub-links {
   display: contents;
 }
@@ -1614,6 +1617,31 @@ a {
 .preset-sub {
   font-size: 11px;
   color: var(--text-3);
+}
+/* what the scan of a Trezor account found, in the account list */
+.account-result {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.account-result svg {
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+}
+.account-result[data-tone='ok'] {
+  color: var(--ok);
+}
+.account-result[data-tone='warn'] {
+  color: var(--warn);
+}
+.account-result[data-tone='danger'] {
+  color: var(--danger);
 }
 .check-grid {
   display: grid;

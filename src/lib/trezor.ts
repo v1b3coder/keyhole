@@ -1,5 +1,5 @@
 import type { NetworkDef } from './networks';
-import type { ScriptType } from './scriptTypes';
+import { SCRIPT_TYPES, type ScriptType } from './scriptTypes';
 
 /** The single-key account types Trezor Suite creates, in Suite's order. */
 export const TREZOR_ACCOUNTS = [
@@ -26,6 +26,23 @@ export interface TrezorAccount {
 /** Account path for Suite's 1-based account number, e.g. Native SegWit #1 → m/84'/0'/0' */
 export const trezorPath = (net: NetworkDef, type: TrezorAccountType, account: number) =>
   `m/${TREZOR_ACCOUNTS.find((a) => a.type === type)!.purpose}'/${net.coinType}'/${account - 1}'`;
+
+/** The account's name in Trezor Suite, e.g. "Taproot #2". */
+export const accountName = (a: Pick<TrezorAccount, 'type' | 'account'>) => `${SCRIPT_TYPES[a.type].label} #${a.account}`;
+
+/**
+ * The account to scan after the one at path `after`: the first one that follows it in Suite's order
+ * and has not been scanned yet, wrapping around to the start. Without `after`, the first one not
+ * scanned yet.
+ */
+export function nextAccount<T extends { path: string }>(
+  accounts: readonly T[],
+  scanned: Readonly<Record<string, unknown>>,
+  after?: string,
+): T | undefined {
+  const i = accounts.findIndex((a) => a.path === after);
+  return [...accounts.slice(i + 1), ...accounts.slice(0, i + 1)].find((a) => a.path !== after && !scanned[a.path]);
+}
 
 type Connect = (typeof import('@trezor/connect-web'))['default'];
 let connect: Promise<Connect> | null = null;

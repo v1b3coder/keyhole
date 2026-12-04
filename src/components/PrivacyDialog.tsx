@@ -24,15 +24,19 @@ function serverName(): { name: string; local: boolean } {
 /**
  * Shown before every mainnet scan: looking up addresses tells the server which
  * addresses belong together, and the request comes from the user's IP address.
+ * One confirmation covers a whole "Scan all" of Trezor accounts.
  */
 export function PrivacyDialog({
   open,
   onOpenChange,
+  accounts = 0,
   onConfirm,
   onOpenSettings,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
+  /** number of accounts scanned one after another, or 0 for a single key */
+  accounts?: number;
   onConfirm: () => void;
   onOpenSettings: () => void;
 }) {
@@ -54,7 +58,16 @@ export function PrivacyDialog({
             <div>
               <Dialog.Title className="dialog-title">Before you scan</Dialog.Title>
               <Dialog.Description className="dialog-desc">
-                Scanning looks up your real mainnet addresses on <b className="mono">{name}</b>.
+                {accounts ? (
+                  <>
+                    Scanning looks up the real mainnet addresses of {accounts} accounts on <b className="mono">{name}</b>,
+                    one account after another.
+                  </>
+                ) : (
+                  <>
+                    Scanning looks up your real mainnet addresses on <b className="mono">{name}</b>.
+                  </>
+                )}
               </Dialog.Description>
             </div>
             <Dialog.Close className="btn btn-icon" aria-label="Close">
@@ -67,6 +80,7 @@ export function PrivacyDialog({
               Your key never leaves this browser, but every address derived from it is sent to the server. Whoever runs
               it can see that these addresses belong together, which reveals your wallet’s full history and balance,
               and can tie them to the IP address the requests come from.
+              {accounts ? ' Scanning the accounts together also tells the server that they belong to the same wallet.' : ''}
             </p>
 
             {local ? (
@@ -97,7 +111,8 @@ export function PrivacyDialog({
 
             <Check on={understood} onChange={setUnderstood} className="check-block">
               <span>
-                I understand that <b>{name}</b> can link these addresses together and to my IP address.
+                I understand that <b>{name}</b> can link these {accounts ? 'accounts' : 'addresses'} together and to my IP
+                address.
               </span>
             </Check>
           </div>

@@ -4,8 +4,10 @@ import NumberFlow from '@number-flow/react';
 import { NETWORKS } from './lib/networks';
 import { formatBtc } from './lib/format';
 import { analyzeAll, summarize, type ReportInput } from './lib/report';
+import { accountName } from './lib/trezor';
 import { resetScan, useScan } from './state/scan';
 import { useSettings } from './state/settings';
+import { scanAccount, useAccounts } from './state/trezor';
 import { XpubForm } from './components/XpubForm';
 import { ScanProgress } from './components/ScanProgress';
 import { Results } from './components/Results';
@@ -39,6 +41,7 @@ export function App() {
   const order = useScan((s) => s.branchOrder);
   const xpub = useScan((s) => s.xpub);
   const reportOpen = useScan((s) => s.reportOpen);
+  const { current: account, next } = useAccounts();
 
   const rows = useMemo(() => analyzeAll(found, { taprootExposed }), [found, taprootExposed]);
   const branchList = useMemo(() => order.map((id) => branches[id]), [order, branches]);
@@ -180,6 +183,8 @@ export function App() {
         onOpenChange={(o) => useScan.setState({ reportOpen: o })}
         input={reportInput}
         unit={unit}
+        account={account && `Trezor ${accountName(account)}`}
+        next={next && { title: `Scan ${accountName(next)}`, start: () => scanAccount(next) }}
       />
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
       <Toaster position="bottom-right" richColors closeButton theme={resolvedTheme} />

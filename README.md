@@ -38,7 +38,7 @@ can export it as Markdown, CSV or JSON.
 
 - **Keys:** xpub, ypub, zpub, tpub, upub, vpub (SLIP-132), and single-key descriptors with key origin
   such as `wpkh([fp/84h/0h/0h]xpub…/0/*)`. Private keys are rejected.
-- **Trezor:** read all account keys from a Trezor with one approval, then scan them one by one (see below).
+- **Trezor:** read all account keys from a Trezor with one approval, then scan them one after another (see below).
 - **Script types:** P2WPKH (BIP84), P2TR (BIP86), P2SH-P2WPKH (BIP49), P2PKH (BIP44), bare P2PK, plus
   optional uncompressed P2PKH / P2PK for very old wallets. Every type is derived from the same keys,
   so coins sent to any format are found.
@@ -69,6 +69,11 @@ you to approve it once, in the desktop app when it is running or in a Suite Web 
 an account to load its output descriptor, for example `wpkh([fingerprint/84h/0h/0h]xpub…/<0;1>/*)#checksum`,
 and scan it. The keys stay on the page, so switching accounts needs no new approval; later accounts are
 read in further batches of three.
+
+**Scan all** goes through the accounts one after another. On mainnet it asks once for all of them, and
+warns that scanning them together also tells the server they belong to one wallet. After each account,
+the report and the Scan button offer **Next account**. The account list marks each scanned account with
+what its scan found, so you can see what is left and return to any account.
 
 Connect is only loaded when you click the button, so until then the page contacts nothing
 Trezor-related. Only public keys leave the device, and each scan queries the server you chose, exactly

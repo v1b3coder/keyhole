@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import { formatBtc, duration, pluralize } from '../lib/format';
 import { NETWORKS } from '../lib/networks';
@@ -11,12 +12,20 @@ export function ReportDialog({
   onOpenChange,
   input,
   unit,
+  account,
+  next,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   input: ReportInput | null;
   unit: 'btc' | 'sats';
+  /** name of the Trezor account this scan was for */
+  account?: string;
+  /** during "Scan all" of Trezor accounts: scans the next one */
+  next?: { title: string; start: () => void };
 }) {
+  // "Next account" starts the scan once the report has closed, so this one stays on screen until then.
+  const startNext = useRef(false);
   if (!input) return null;
   const s = input.summary;
   const v = verdict(s);
@@ -25,7 +34,15 @@ export function ReportDialog({
   const base = `reuse-report-${input.xpub.fingerprint}-${stamp}`;
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+    <Dialog.Root
+      open={open}
+      onOpenChange={onOpenChange}
+      onOpenChangeComplete={(o) => {
+        if (o || !startNext.current) return;
+        startNext.current = false;
+        next?.start();
+      }}
+    >
       <Dialog.Portal>
         <Dialog.Backdrop className="backdrop" />
         <Dialog.Popup className="dialog dialog-wide">
@@ -33,6 +50,7 @@ export function ReportDialog({
             <div>
               <Dialog.Title className="dialog-title">Scan report</Dialog.Title>
               <Dialog.Description className="dialog-desc meta-line">
+                {account && <span>{account}</span>}
                 <span>
                   {input.xpub.prefix} · fingerprint <span className="mono">{input.xpub.fingerprint}</span>
                 </span>
@@ -194,7 +212,24 @@ export function ReportDialog({
               </button>
               <CopyButton value={toMarkdown(input)} label="Copy report" className="btn" text="Copy" />
             </div>
-            <Dialog.Close className="btn btn-primary">Done</Dialog.Close>
+            {next ? (
+              <div className="grp">
+                <Dialog.Close className="btn btn-ghost">Done</Dialog.Close>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  title={next.title}
+                  onClick={() => {
+                    startNext.current = true;
+                    onOpenChange(false);
+                  }}
+                >
+                  Next account <Icon.arrow />
+                </button>
+              </div>
+            ) : (
+              <Dialog.Close className="btn btn-primary">Done</Dialog.Close>
+            )}
           </div>
         </Dialog.Popup>
       </Dialog.Portal>
